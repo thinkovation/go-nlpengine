@@ -9,6 +9,14 @@ if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/nlp-engine/CMakeLists.txt)
   message(FATAL_ERROR "nlp-engine submodule missing. Run `git submodule update --init`.")
 endif()
 
+# Newer GCC (15+) no longer pulls <cstring>/<cstdint> in transitively, and
+# some nlp-engine sources rely on that (e.g. std::strcmp in cs/libconsh/cg.cpp).
+# Force-include them rather than patching the submodule.
+if(NOT MSVC)
+  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstring>"
+                      "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstdint>")
+endif()
+
 # Same structure as py-package-nlpengine/CMakeLists.txt.
 add_subdirectory(nlp-engine)
 include_directories(nlp-engine/cs/include)
