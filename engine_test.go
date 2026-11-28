@@ -36,15 +36,19 @@ func readTestdata(t *testing.T, parts ...string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.ReplaceAll(string(b), "\r\n", "\n")
+	return normEOL(string(b))
 }
+
+// normEOL converts CRLF to LF. On Windows the engine writes its output files
+// in text mode, so they contain CRLF.
+func normEOL(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
 
 func TestParseEnUS(t *testing.T) {
 	res, err := shared.Analyze(DefaultAnalyzer, "Hello world!")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := readTestdata(t, "out.xml"); res.OutputText != want {
+	if want := readTestdata(t, "out.xml"); normEOL(res.OutputText) != want {
 		t.Errorf("parse-en-us output mismatch\n got: %q\nwant: %q", res.OutputText, want)
 	}
 }
@@ -92,7 +96,7 @@ func TestWorkingFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := readTestdata(t, "basic", "text.txt_log", "final.tree"); res.FinalTree != want {
+	if want := readTestdata(t, "basic", "text.txt_log", "final.tree"); normEOL(res.FinalTree) != want {
 		t.Errorf("final.tree mismatch\n got: %q\nwant: %q", res.FinalTree, want)
 	}
 }
