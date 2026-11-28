@@ -1,0 +1,26 @@
+# CMake
+/build/
+
+# Native libraries are produced by `cmake --install build --prefix .`
+# (CI publishes prebuilt copies as release assets).
+/lib/*/*
+!/lib/*/.gitkeep
+
+# Scratch files the engine writes relative to the current directory
+dummy.txt
+/tmp/
+**/tmp/
+
+# Analyzer run output
+/analyzers/*/output/
+/testdata/analyzers/*/output/
+
+/nlp-demo
+/nlp-demo.exe
+
+# nlp-engine's CMake writes binaries/archives under ${CMAKE_SOURCE_DIR}
+/bin/
+/lib/*.a
+/lib/*.lib
+/test-nlp.exe
+vtrun_logfile.out

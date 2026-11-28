@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+
+# Analyzer files, engine data and expected test outputs are kept byte-for-byte
+# identical to the NLPPlus Python package (some are CRLF).
+analyzers/** -text
+data/** -text
+testdata/** -text

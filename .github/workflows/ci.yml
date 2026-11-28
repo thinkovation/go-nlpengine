@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install ICU and CMake
+        run: sudo apt-get update && sudo apt-get install -y libicu-dev cmake
+
+      - name: Build native libraries
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j"$(nproc)"
+          cmake --install build --prefix .
+
+      - name: C API smoke test
+        run: ctest --test-dir build --output-on-failure
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Go vet and test
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libs-linux_amd64
+          path: lib/linux_amd64/*.a
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      # Same ICU setup as py-package-nlpengine's publish.yml.
+      - name: vcpkg build
+        uses: johnwason/vcpkg-action@v6
+        with:
+          manifest-dir: ${{ github.workspace }}
+          triplet: x64-windows-release
+          token: ${{ github.token }}
+          github-binarycache: true
+
+      - name: Build native library (MSVC)
+        shell: pwsh
+        run: |
+          cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-release
+          cmake --build build --config Release
+          cmake --install build --config Release --prefix .
+          Copy-Item "${{ github.workspace }}/vcpkg/installed/x64-windows-release/bin/icu*.dll" lib/windows_amd64/
+
+      - name: C API smoke test
+        shell: pwsh
+        run: |
+          $env:PATH = "${{ github.workspace }}\lib\windows_amd64;$env:PATH"
+          ctest --test-dir build -C Release --output-on-failure
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Go test (cgo via MinGW gcc)
+        shell: pwsh
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          gcc --version
+          $env:PATH = "${{ github.workspace }}\lib\windows_amd64;$env:PATH"
+          go vet ./...
+          go test -v ./...
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libs-windows_amd64
+          path: lib/windows_amd64/*.dll
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: libs-*
+          path: dist
+      - name: Package
+        run: |
+          cd dist
+          for d in libs-*; do (cd "$d" && zip -r "../${d#libs-}.zip" .); done
+          ls -l
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
